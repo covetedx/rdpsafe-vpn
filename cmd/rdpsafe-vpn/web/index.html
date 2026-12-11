@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RDPSafe VPN</title>
+<style>
+:root{
+  --bg:#0b0f17;
+  --panel:#121826;
+  --panel2:#182133;
+  --border:#243047;
+  --text:#e6edf7;
+  --muted:#8fa1be;
+  --accent:#3b82f6;
+  --accent-h:#2563eb;
+  --ok:#10b981;
+  --warn:#f59e0b;
+  --err:#ef4444;
+  --radius:12px;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  line-height:1.45;
+}
+.wrap{max-width:1120px;margin:0 auto;padding:20px 18px 40px}
+header{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;
+  padding:14px 18px;background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+  margin-bottom:18px;
+}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{
+  width:38px;height:38px;border-radius:10px;display:grid;place-items:center;
+  background:linear-gradient(135deg,#2563eb,#0ea5e9);color:#fff;font-weight:800;font-size:15px;letter-spacing:.5px;
+}
+.brand h1{margin:0;font-size:18px;font-weight:700}
+.brand .sub{font-size:12px;color:var(--muted)}
+.hdr-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pill{
+  display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;
+  font-size:12px;font-weight:600;border:1px solid var(--border);background:var(--panel2);
+}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.pill.connected .dot{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.pill.reconnecting .dot{background:var(--warn);box-shadow:0 0 8px var(--warn)}
+.pill.standby .dot{background:var(--muted)}
+.grid{display:grid;grid-template-columns:1.05fr 1fr;gap:16px}
+@media(max-width:860px){.grid{grid-template-columns:1fr}}
+.col{display:flex;flex-direction:column;gap:16px}
+.card{
+  background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:16px;
+}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.card-h h2{margin:0;font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.badge{
+  font-size:11px;padding:2px 8px;border-radius:999px;background:var(--panel2);
+  border:1px solid var(--border);color:var(--muted);font-weight:600;
+}
+.badge.ok{color:var(--ok);border-color:rgba(16,185,129,.4)}
+.badge.err{color:var(--err);border-color:rgba(239,68,68,.4)}
+.badge.warn{color:var(--warn);border-color:rgba(245,158,11,.4)}
+.btn{
+  border:1px solid var(--border);background:var(--panel2);color:var(--text);
+  padding:7px 13px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;
+  transition:background .15s,border-color .15s;
+}
+.btn:hover{border-color:#3b4d6d;background:#1f2b42}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:var(--accent-h)}
+.btn.danger{border-color:rgba(239,68,68,.45);color:#fca5a5}
+.btn.danger:hover{background:rgba(239,68,68,.15)}
+.btn.sm{padding:4px 9px;font-size:12px}
+.dropzone{
+  border:1.5px dashed #334563;border-radius:10px;padding:18px 14px;text-align:center;
+  background:rgba(24,33,51,.55);cursor:pointer;transition:border-color .15s,background .15s;
+}
+.dropzone.over{border-color:var(--accent);background:rgba(59,130,246,.12)}
+.dropzone p{margin:0;font-size:13px}
+.dropzone .hint{font-size:12px;color:var(--muted);margin-top:4px}
+.paste-wrap{margin-top:10px}
+.paste-box{display:none;flex-direction:column;gap:8px;margin-top:10px}
+.paste-box.open{display:flex}
+input[type="text"],textarea{
+  width:100%;background:#0e1420;color:var(--text);border:1px solid var(--border);
+  border-radius:8px;padding:8px 10px;font-size:13px;font-family:inherit;
+}
+textarea{min-height:110px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;resize:vertical}
+.search{margin-bottom:10px}
+.plist{display:flex;flex-direction:column;gap:8px;max-height:360px;overflow-y:auto;padding-right:2px}
+.pitem{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:10px 12px;border-radius:9px;background:var(--panel2);border:1px solid var(--border);
+}
+.pitem.active{border-color:var(--ok);background:rgba(16,185,129,.08)}
+.pmeta{min-width:0;flex:1}
+.pname{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pinfo{font-size:11px;color:var(--muted);margin-top:2px;display:flex;gap:8px;flex-wrap:wrap}
+.pacts{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.empty{text-align:center;padding:24px 10px;color:var(--muted);font-size:13px}
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+@media(max-width:520px){.stats-grid{grid-template-columns:repeat(2,1fr)}}
+.stat{background:var(--panel2);border:1px solid var(--border);border-radius:9px;padding:10px}
+.stat .k{font-size:11px;color:var(--muted)}
+.stat .v{font-size:16px;font-weight:700;margin-top:2px}
+.spark{width:100%;height:72px;display:block;background:#0e1420;border:1px solid var(--border);border-radius:8px}
+.ep-row{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:9px 11px;background:var(--panel2);border:1px solid var(--border);border-radius:9px;margin-bottom:8px;
+}
+.ep-val{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:13px}
+.ep-lbl{font-size:11px;color:var(--muted)}
+.toggle-row{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:10px 0;border-top:1px solid var(--border);
+}
+.toggle-row:first-of-type{border-top:none;padding-top:2px}
+.toggle-row:last-of-type{padding-bottom:0}
+.t-title{font-size:13px;font-weight:600}
+.t-desc{font-size:12px;color:var(--muted)}
+.switch{position:relative;display:inline-block;width:42px;height:24px;flex-shrink:0}
+.switch input{opacity:0;width:0;height:0}
+.slider{
+  position:absolute;cursor:pointer;inset:0;background:#2a3750;border-radius:999px;transition:.2s;
+}
+.slider:before{
+  position:absolute;content:"";height:18px;width:18px;left:3px;bottom:3px;
+  background:#fff;border-radius:50%;transition:.2s;
+}
+.switch input:checked + .slider{background:var(--ok)}
+.switch input:checked + .slider:before{transform:translateX(18px)}
+.switch input:disabled + .slider{opacity:.4;cursor:not-allowed}
+.ip-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.ip-box{background:var(--panel2);border:1px solid var(--border);border-radius:9px;padding:10px}
+.ip-box .k{font-size:11px;color:var(--muted)}
+.ip-box .v{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:13px;font-weight:700;margin-top:3px;word-break:break-all}
+.msg{
+  margin-top:10px;padding:8px 11px;border-radius:8px;font-size:12px;display:none;
+  border:1px solid var(--border);background:var(--panel2);
+}
+.msg.show{display:block}
+.msg.err{border-color:rgba(239,68,68,.5);color:#fca5a5}
+.msg.ok{border-color:rgba(16,185,129,.5);color:#6ee7b7}
+.foot-meta{font-size:12px;color:var(--muted);margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo">RS</div>
+      <div>
+        <h1>RDPSafe VPN <span id="ver" class="badge">v1.0.0</span></h1>
+        <div class="sub">Zero-TUN WireGuard Proxy &middot; RDP &amp; SSH Safe</div>
+      </div>
+    </div>
+    <div class="hdr-right">
+      <span id="hsBadge" class="badge" style="display:none">Handshake: --</span>
+      <span id="statePill" class="pill standby"><span class="dot"></span><span id="stateText">Standby</span></span>
+      <button id="disconnectBtn" class="btn danger sm" type="button" style="display:none">Disconnect</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="col">
+      <section class="card">
+        <div class="card-h">
+          <h2>Import WireGuard Profile</h2>
+          <button id="togglePasteBtn" class="btn sm" type="button">Paste .conf</button>
+        </div>
+        <div id="dropzone" class="dropzone" tabindex="0" role="button">
+          <p><strong>Drop .conf or .zip here</strong> or click to browse</p>
+          <div class="hint">Works with Mullvad, Proton VPN, IVPN, Cloudflare WARP, or self-hosted WireGuard</div>
+          <input id="fileInput" type="file" accept=".conf,.zip" style="display:none">
+        </div>
+        <div id="pasteBox" class="paste-box">
+          <input id="pasteName" type="text" placeholder="Profile name (e.g. de-fra-01.conf)">
+          <textarea id="pasteContent" placeholder="[Interface]&#10;PrivateKey = ..."></textarea>
+          <div><button id="pasteSubmitBtn" class="btn primary sm" type="button">Save Profile</button></div>
+        </div>
+        <div id="importMsg" class="msg"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-h">
+          <h2>Saved Profiles</h2>
+          <span id="profileCount" class="badge">0</span>
+        </div>
+        <input id="searchInput" class="search" type="text" placeholder="Filter by server name or endpoint...">
+        <div id="profileList" class="plist"></div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="card">
+        <div class="card-h">
+          <h2>Live Telemetry</h2>
+          <span id="activeInfo" class="badge">No active tunnel</span>
+        </div>
+        <div class="stats-grid">
+          <div class="stat"><div class="k">Download</div><div id="rxMbps" class="v">0.00 Mbps</div></div>
+          <div class="stat"><div class="k">Upload</div><div id="txMbps" class="v">0.00 Mbps</div></div>
+          <div class="stat"><div class="k">Streams</div><div id="streams" class="v">0</div></div>
+          <div class="stat"><div class="k">Total</div><div id="totalBytes" class="v">0 B</div></div>
+        </div>
+        <svg id="spark" class="spark" viewBox="0 0 360 72" preserveAspectRatio="none"></svg>
+        <div id="tunnelErr" class="msg err"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-h">
+          <h2>Local Proxy Endpoints</h2>
+          <span class="badge">Fail-Closed</span>
+        </div>
+        <div class="ep-row">
+          <div><div class="ep-lbl">HTTP / HTTPS Proxy</div><div id="httpAddr" class="ep-val">127.0.0.1:10809</div></div>
+          <button id="copyHttpBtn" class="btn sm" type="button">Copy</button>
+        </div>
+        <div class="ep-row">
+          <div><div class="ep-lbl">SOCKS5 Proxy</div><div id="socksAddr" class="ep-val">127.0.0.1:10808</div></div>
+          <button id="copySocksBtn" class="btn sm" type="button">Copy</button>
+        </div>
+        <div id="sysProxyRow" class="toggle-row">
+          <div>
+            <div class="t-title">Windows System Proxy</div>
+            <div id="sysProxyHint" class="t-desc">Routes WinINET browsers through the HTTP proxy; auto-restores on disconnect</div>
+          </div>
+          <label class="switch">
+            <input id="sysProxyToggle" type="checkbox">
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div id="sysProxyMsg" class="msg"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-h">
+          <h2>IP Protection Check</h2>
+          <button id="verifyBtn" class="btn primary sm" type="button">Test IP</button>
+        </div>
+        <div class="ip-grid">
+          <div class="ip-box"><div class="k">Direct VM / Host IP</div><div id="directIp" class="v">--</div></div>
+          <div class="ip-box"><div class="k">VPN Exit IP</div><div id="proxyIp" class="v">--</div></div>
+        </div>
+        <div id="verifyMeta" class="foot-meta">Connect a profile and click Test IP to verify your exit address.</div>
+      </section>
+
+      <section class="card">
+        <div class="card-h">
+          <h2>Routing &amp; Reliability</h2>
+        </div>
+        <div class="toggle-row">
+          <div>
+            <div class="t-title">Smart LAN Bypass</div>
+            <div class="t-desc">Direct routing for literal loopback, RFC1918, and cloud metadata IPs</div>
+          </div>
+          <label class="switch">
+            <input id="bypassToggle" type="checkbox" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="toggle-row">
+          <div>
+            <div class="t-title">Auto-Failover</div>
+            <div class="t-desc">Rotate to next saved profile after 2 failed 60s in-tunnel health probes</div>
+          </div>
+          <label class="switch">
+            <input id="failoverToggle" type="checkbox">
+            <span class="slider"></span>
+          </label>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const rxHist = new Array(60).fill(0);
+  const txHist = new Array(60).fill(0);
+  let profiles = [];
+  let activeProfile = "";
+  let currentState = "standby";
+  let lastRenderKey = "";
+
+  function fmtBytes(n){
+    if(!n || n < 1024) return (n || 0) + " B";
+    const u = ["KB","MB","GB","TB"];
+    let v = n / 1024, i = 0;
+    while(v >= 1024 && i < u.length - 1){ v /= 1024; i++; }
+    return v.toFixed(1) + " " + u[i];
+  }
+
+  function setMsg(el, text, cls){
+    el.textContent = text || "";
+    el.className = "msg" + (text ? " show" : "") + (cls ? " " + cls : "");
+  }
+
+  function copyText(text, btn){
+    const done = () => {
+      const prev = btn.textContent;
+      btn.textContent = "Copied";
+      setTimeout(() => { btn.textContent = prev; }, 1200);
+    };
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+    } else {
+      fallbackCopy(text, done);
+    }
+  }
+
+  function fallbackCopy(text, done){
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); } catch(e) {}
+    document.body.removeChild(ta);
+    done();
+  }
+
+  async function api(path, opts){
+    const res = await fetch(path, opts || {});
+    const data = await res.json().catch(() => ({}));
+    if(!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+    return data;
+  }
+
+  function drawSpark(){
+    const svg = $("spark");
+    while(svg.firstChild) svg.removeChild(svg.firstChild);
+    const maxV = Math.max(1, ...rxHist, ...txHist);
+    const mkPoly = (arr, stroke) => {
+      const pts = arr.map((v, i) => {
+        const x = (i / (arr.length - 1)) * 360;
+        const y = 66 - (v / maxV) * 58;
+        return x.toFixed(1) + "," + y.toFixed(1);
+      }).join(" ");
+      const pl = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+      pl.setAttribute("fill", "none");
+      pl.setAttribute("stroke", stroke);
+      pl.setAttribute("stroke-width", "2");
+      pl.setAttribute("points", pts);
+      return pl;
+    };
+    svg.appendChild(mkPoly(rxHist, "#10b981"));
+    svg.appendChild(mkPoly(txHist, "#3b82f6"));
+  }
+
+  function renderProfiles(){
+    const q = $("searchInput").value.trim().toLowerCase();
+    const list = $("profileList");
+    while(list.firstChild) list.removeChild(list.firstChild);
+    const filtered = profiles.filter(p =>
+      !q || p.name.toLowerCase().includes(q) || (p.endpoint || "").toLowerCase().includes(q)
+    );
+    $("profileCount").textContent = String(profiles.length);
+    if(filtered.length === 0){
+      const empty = document.createElement("div");
+      empty.className = "empty";
+      empty.textContent = profiles.length === 0
+        ? "No WireGuard profiles saved yet. Drop a .conf or .zip above to start."
+        : "No profiles match your search.";
+      list.appendChild(empty);
+      return;
+    }
+    filtered.forEach(p => {
+      const row = document.createElement("div");
+      const isActive = currentState === "connected" && activeProfile === p.name;
+      row.className = "pitem" + (isActive ? " active" : "");
+
+      const meta = document.createElement("div");
+      meta.className = "pmeta";
+
+      const nm = document.createElement("div");
+      nm.className = "pname";
+      nm.textContent = p.name;
+      meta.appendChild(nm);
+
+      const info = document.createElement("div");
+      info.className = "pinfo";
+      const ep = document.createElement("span");
+      ep.textContent = p.endpoint || "unknown endpoint";
+      info.appendChild(ep);
+      if(p.has_reserved){
+        const tag = document.createElement("span");
+        tag.className = "badge";
+        tag.textContent = "WARP";
+        info.appendChild(tag);
+      }
+      if(p.has_ipv6){
+        const tag = document.createElement("span");
+        tag.className = "badge";
+        tag.textContent = "IPv6";
+        info.appendChild(tag);
+      }
+      meta.appendChild(info);
+
+      const acts = document.createElement("div");
+      acts.className = "pacts";
+
+      const cBtn = document.createElement("button");
+      cBtn.type = "button";
+      cBtn.className = "btn sm" + (isActive ? "" : " primary");
+      cBtn.textContent = isActive ? "Active" : "Connect";
+      cBtn.disabled = isActive;
+      cBtn.addEventListener("click", async () => {
+        cBtn.disabled = true;
+        cBtn.textContent = "...";
+        try {
+          await api("/api/connect", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({name: p.name})
+          });
+          await refreshStatus();
+        } catch(err){
+          setMsg($("tunnelErr"), err.message, "err");
+          renderProfiles();
+        }
+      });
+      acts.appendChild(cBtn);
+
+      const dBtn = document.createElement("button");
+      dBtn.type = "button";
+      dBtn.className = "btn sm danger";
+      dBtn.textContent = "Delete";
+      dBtn.addEventListener("click", async () => {
+        try {
+          await api("/api/profiles/delete", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({name: p.name})
+          });
+          await loadProfiles();
+          await refreshStatus();
+        } catch(err){
+          setMsg($("importMsg"), err.message, "err");
+        }
+      });
+      acts.appendChild(dBtn);
+
+      row.appendChild(meta);
+      row.appendChild(acts);
+      list.appendChild(row);
+    });
+  }
+
+  async function loadProfiles(){
+    const data = await api("/api/profiles");
+    profiles = data.profiles || [];
+    renderProfiles();
+  }
+
+  async function refreshStatus(){
+    try {
+      const s = await api("/api/status");
+      currentState = s.state || "standby";
+      activeProfile = s.active_profile || "";
+      if(s.version) $("ver").textContent = "v" + s.version;
+
+      const pill = $("statePill");
+      pill.className = "pill " + currentState;
+      $("stateText").textContent =
+        currentState === "connected" ? "Connected" :
+        currentState === "reconnecting" ? "Reconnecting" : "Standby";
+
+      $("disconnectBtn").style.display = currentState === "standby" ? "none" : "inline-block";
+
+      if(currentState === "connected" && s.has_handshake){
+        $("hsBadge").style.display = "inline-block";
+        $("hsBadge").textContent = "Handshake: " + s.handshake_age_sec + "s ago";
+      } else {
+        $("hsBadge").style.display = "none";
+      }
+
+      $("activeInfo").textContent = activeProfile
+        ? (activeProfile + (s.endpoint ? " (" + s.endpoint + ")" : ""))
+        : "No active tunnel";
+      $("rxMbps").textContent = (s.rx_mbps || 0).toFixed(2) + " Mbps";
+      $("txMbps").textContent = (s.tx_mbps || 0).toFixed(2) + " Mbps";
+      $("streams").textContent = String(s.active_streams || 0);
+      $("totalBytes").textContent = fmtBytes((s.rx_bytes || 0) + (s.tx_bytes || 0));
+
+      rxHist.push(s.rx_mbps || 0); rxHist.shift();
+      txHist.push(s.tx_mbps || 0); txHist.shift();
+      drawSpark();
+
+      $("httpAddr").textContent = s.http_listen || "127.0.0.1:10809";
+      $("socksAddr").textContent = s.socks5_listen || "127.0.0.1:10808";
+      $("bypassToggle").checked = !!s.bypass_lan;
+      $("failoverToggle").checked = !!s.auto_failover;
+
+      const spToggle = $("sysProxyToggle");
+      if(!s.sysproxy_supported){
+        spToggle.disabled = true;
+        spToggle.checked = false;
+        $("sysProxyHint").textContent = "Automatic system proxy is only available on Windows; configure apps with the endpoints above.";
+      } else {
+        spToggle.disabled = currentState !== "connected" && !s.sysproxy_enabled;
+        spToggle.checked = !!s.sysproxy_enabled;
+      }
+
+      setMsg($("tunnelErr"), s.last_error || "", s.last_error ? "err" : "");
+      const rk = currentState + "|" + activeProfile;
+      if(rk !== lastRenderKey){
+        lastRenderKey = rk;
+        renderProfiles();
+      }
+    } catch(err){}
+  }
+
+  async function uploadFile(file){
+    if(!file) return;
+    setMsg($("importMsg"), "Importing " + file.name + "...", "");
+    const fd = new FormData();
+    fd.append("file", file);
+    try {
+      const res = await api("/api/import", {method: "POST", body: fd});
+      const n = (res.imported || []).length;
+      setMsg($("importMsg"), "Imported " + n + " profile" + (n === 1 ? "" : "s") + ".", "ok");
+      await loadProfiles();
+    } catch(err){
+      setMsg($("importMsg"), err.message, "err");
+    }
+  }
+
+  const dz = $("dropzone");
+  const fi = $("fileInput");
+  dz.addEventListener("click", () => fi.click());
+  dz.addEventListener("keydown", e => {
+    if(e.key === "Enter" || e.key === " "){
+      e.preventDefault();
+      fi.click();
+    }
+  });
+  fi.addEventListener("change", () => { if(fi.files && fi.files[0]) uploadFile(fi.files[0]); fi.value = ""; });
+  dz.addEventListener("dragover", e => { e.preventDefault(); dz.classList.add("over"); });
+  dz.addEventListener("dragleave", () => dz.classList.remove("over"));
+  dz.addEventListener("drop", e => {
+    e.preventDefault();
+    dz.classList.remove("over");
+    if(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]){
+      uploadFile(e.dataTransfer.files[0]);
+    }
+  });
+
+  $("togglePasteBtn").addEventListener("click", () => {
+    $("pasteBox").classList.toggle("open");
+  });
+
+  $("pasteSubmitBtn").addEventListener("click", async () => {
+    const name = $("pasteName").value.trim() || "pasted-profile.conf";
+    const content = $("pasteContent").value;
+    try {
+      const res = await api("/api/import", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({name, content})
+      });
+      $("pasteName").value = "";
+      $("pasteContent").value = "";
+      $("pasteBox").classList.remove("open");
+      const savedName = (res.imported && res.imported[0] && res.imported[0].name) || name;
+      setMsg($("importMsg"), "Saved profile " + savedName + ".", "ok");
+      await loadProfiles();
+    } catch(err){
+      setMsg($("importMsg"), err.message, "err");
+    }
+  });
+
+  $("searchInput").addEventListener("input", renderProfiles);
+
+  $("disconnectBtn").addEventListener("click", async () => {
+    try {
+      await api("/api/disconnect", {method: "POST"});
+      await refreshStatus();
+    } catch(err){
+      setMsg($("tunnelErr"), err.message, "err");
+    }
+  });
+
+  $("copyHttpBtn").addEventListener("click", () => copyText($("httpAddr").textContent, $("copyHttpBtn")));
+  $("copySocksBtn").addEventListener("click", () => copyText($("socksAddr").textContent, $("copySocksBtn")));
+
+  $("bypassToggle").addEventListener("change", async () => {
+    try {
+      await api("/api/settings", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({bypass_lan: $("bypassToggle").checked})
+      });
+    } catch(err){ setMsg($("tunnelErr"), err.message, "err"); }
+  });
+
+  $("failoverToggle").addEventListener("change", async () => {
+    try {
+      await api("/api/settings", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({auto_failover: $("failoverToggle").checked})
+      });
+    } catch(err){ setMsg($("tunnelErr"), err.message, "err"); }
+  });
+
+  $("sysProxyToggle").addEventListener("change", async () => {
+    setMsg($("sysProxyMsg"), "", "");
+    try {
+      await api("/api/sysproxy", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({enabled: $("sysProxyToggle").checked})
+      });
+      await refreshStatus();
+    } catch(err){
+      setMsg($("sysProxyMsg"), err.message, "err");
+      await refreshStatus();
+    }
+  });
+
+  $("verifyBtn").addEventListener("click", async () => {
+    const btn = $("verifyBtn");
+    btn.disabled = true;
+    btn.textContent = "Testing...";
+    $("verifyMeta").textContent = "Checking Direct IP vs VPN Proxy Exit IP...";
+    try {
+      const r = await api("/api/verify", {method: "POST"});
+      $("directIp").textContent = r.direct_ip || "Unavailable";
+      $("proxyIp").textContent = r.proxy_ip || "Failed";
+      if(r.error){
+        $("verifyMeta").textContent = "Check error: " + r.error;
+      } else if(r.protected){
+        const loc = [r.city, r.country, r.isp].filter(Boolean).join(" / ");
+        $("verifyMeta").textContent = "PROTECTED" + (loc ? " — " + loc : "") + (r.socks5_ip ? " (SOCKS5: " + r.socks5_ip + ")" : "");
+      } else {
+        $("verifyMeta").textContent = "NOT PROTECTED — Proxy IP matches Direct IP.";
+      }
+    } catch(err){
+      $("verifyMeta").textContent = err.message;
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Test IP";
+    }
+  });
+
+  loadProfiles();
+  refreshStatus();
+  setInterval(refreshStatus, 1000);
+})();
+</script>
+</body>
+</html>

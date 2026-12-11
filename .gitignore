@@ -1,0 +1,16 @@
+*.exe
+/rdpsafe-vpn
+/dist/
+/build/
+/data/
+/profiles/
+settings.json
+*.conf
+*.key
+*.pem
+.env
+.env.*
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
