@@ -5,6 +5,7 @@ import (
 	"net/netip"
 	"os/exec"
 	"runtime"
+	"strconv"
 	"strings"
 )
 
@@ -69,4 +70,36 @@ func normalizeLocalTarget(listenAddr string) string {
 		h = "127.0.0.1"
 	}
 	return net.JoinHostPort(h, port)
+}
+
+func listenWithFallback(addr string, autoFallback bool) (net.Listener, string, bool, error) {
+	ln, err := net.Listen("tcp", addr)
+	if err == nil {
+		return ln, ln.Addr().String(), false, nil
+	}
+	if !autoFallback {
+		return nil, "", false, err
+	}
+	host, portStr, splitErr := net.SplitHostPort(strings.TrimSpace(addr))
+	if splitErr != nil {
+		return nil, "", false, err
+	}
+	basePort, convErr := strconv.Atoi(portStr)
+	if convErr != nil || basePort <= 0 {
+		return nil, "", false, err
+	}
+	for step := 1; step <= 50; step++ {
+		candPort := basePort + step*10
+		if candPort > 65535 {
+			break
+		}
+		candAddr := net.JoinHostPort(host, strconv.Itoa(candPort))
+		if cln, cerr := net.Listen("tcp", candAddr); cerr == nil {
+			return cln, cln.Addr().String(), true, nil
+		}
+	}
+	if cln, cerr := net.Listen("tcp", net.JoinHostPort(host, "0")); cerr == nil {
+		return cln, cln.Addr().String(), true, nil
+	}
+	return nil, "", false, err
 }

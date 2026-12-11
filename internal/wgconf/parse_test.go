@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -141,5 +142,27 @@ func TestExtractZipAndZipSlipRejection(t *testing.T) {
 	}
 	if len(items) != 1 || items[0].Name != "ch-zurich-01.conf" {
 		t.Fatalf("expected only safe valid conf extracted, got %+v", items)
+	}
+}
+
+func TestExtractLargeZipAbove500Entries(t *testing.T) {
+	priv := genDummyKey(7)
+	pub := genDummyKey(8)
+	validConf := "[Interface]\nPrivateKey = " + priv + "\nAddress = 10.2.0.2/32\nDNS = 10.2.0.1\n[Peer]\nPublicKey = " + pub + "\nEndpoint = 198.51.100.2:51820\nAllowedIPs = 0.0.0.0/0\n"
+
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for i := 0; i < 650; i++ {
+		w, _ := zw.Create(fmt.Sprintf("fleet/srv-%04d.conf", i))
+		_, _ = w.Write([]byte(validConf))
+	}
+	_ = zw.Close()
+
+	items, err := ExtractZip(buf.Bytes())
+	if err != nil {
+		t.Fatalf("expected 650-entry zip to succeed, got error: %v", err)
+	}
+	if len(items) != 650 {
+		t.Fatalf("expected 650 profiles extracted, got %d", len(items))
 	}
 }

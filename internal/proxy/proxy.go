@@ -61,11 +61,7 @@ func pipeBidirectional(a, b net.Conn) {
 	_ = b.Close()
 }
 
-func ServeSocks5(listenAddr string, getDial func() DialFunc) (net.Listener, error) {
-	ln, err := net.Listen("tcp", listenAddr)
-	if err != nil {
-		return nil, err
-	}
+func ServeSocks5Listener(ln net.Listener, getDial func() DialFunc) {
 	go func() {
 		for {
 			c, err := ln.Accept()
@@ -78,6 +74,14 @@ func ServeSocks5(listenAddr string, getDial func() DialFunc) (net.Listener, erro
 			go handleSocks5(c, getDial())
 		}
 	}()
+}
+
+func ServeSocks5(listenAddr string, getDial func() DialFunc) (net.Listener, error) {
+	ln, err := net.Listen("tcp", listenAddr)
+	if err != nil {
+		return nil, err
+	}
+	ServeSocks5Listener(ln, getDial)
 	return ln, nil
 }
 
@@ -161,11 +165,7 @@ func handleSocks5(c net.Conn, dialFn DialFunc) {
 	pipeBidirectional(c, up)
 }
 
-func ServeHTTP(listenAddr string, getDial func() DialFunc) (net.Listener, error) {
-	ln, err := net.Listen("tcp", listenAddr)
-	if err != nil {
-		return nil, err
-	}
+func ServeHTTPListener(ln net.Listener, getDial func() DialFunc) {
 	go func() {
 		for {
 			c, err := ln.Accept()
@@ -178,6 +178,14 @@ func ServeHTTP(listenAddr string, getDial func() DialFunc) (net.Listener, error)
 			go handleHTTP(c, getDial())
 		}
 	}()
+}
+
+func ServeHTTP(listenAddr string, getDial func() DialFunc) (net.Listener, error) {
+	ln, err := net.Listen("tcp", listenAddr)
+	if err != nil {
+		return nil, err
+	}
+	ServeHTTPListener(ln, getDial)
 	return ln, nil
 }
 

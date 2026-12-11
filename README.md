@@ -41,6 +41,8 @@ Your browser opens `http://127.0.0.1:10810`. Drop a WireGuard `.conf` file or `.
 - HTTP / HTTPS proxy: `127.0.0.1:10809`
 - SOCKS5 proxy: `127.0.0.1:10808`
 
+If any default port (`10808`/`10809`/`10810`) is already in use by another proxy tool, RDPSafe VPN automatically binds the next available port and displays a notice in the Web UI.
+
 On Windows you can also toggle **Windows System Proxy** directly from the Web UI once connected.
 
 ### Headless Linux Cloud VM (SSH Port Forward)

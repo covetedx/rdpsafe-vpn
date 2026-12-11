@@ -33,7 +33,12 @@ type Dashboard struct {
 	httpTarget  string
 	socksTarget string
 	version     string
+	portNotice  string
 	verifyFn    func(ctx context.Context) verify.Result
+}
+
+func (d *Dashboard) SetPortNotice(msg string) {
+	d.portNotice = strings.TrimSpace(msg)
 }
 
 func NewDashboard(mgr *manager.Manager, sp SysProxy, httpTarget, socksTarget, version string) *Dashboard {
@@ -132,6 +137,7 @@ type statusResponse struct {
 	SysProxySupported bool   `json:"sysproxy_supported"`
 	SysProxyEnabled   bool   `json:"sysproxy_enabled"`
 	Version           string `json:"version"`
+	PortNotice        string `json:"port_notice,omitempty"`
 }
 
 func (d *Dashboard) handleStatus(w http.ResponseWriter, r *http.Request) {
@@ -145,6 +151,7 @@ func (d *Dashboard) handleStatus(w http.ResponseWriter, r *http.Request) {
 		SysProxySupported: d.sysProxy != nil && d.sysProxy.Supported(),
 		SysProxyEnabled:   d.sysProxy != nil && d.sysProxy.Enabled(),
 		Version:           d.version,
+		PortNotice:        d.portNotice,
 	}
 	writeJSON(w, http.StatusOK, resp)
 }
@@ -170,11 +177,11 @@ func (d *Dashboard) handleImport(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, 16<<20)
+	r.Body = http.MaxBytesReader(w, r.Body, 32<<20)
 	ct := strings.ToLower(r.Header.Get("Content-Type"))
 
 	if strings.HasPrefix(ct, "multipart/form-data") {
-		if err := r.ParseMultipartForm(16 << 20); err != nil {
+		if err := r.ParseMultipartForm(32 << 20); err != nil {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "failed to read upload: " + err.Error()})
 			return
 		}
@@ -184,9 +191,9 @@ func (d *Dashboard) handleImport(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		defer file.Close()
-		raw, err := io.ReadAll(io.LimitReader(file, (16<<20)+1))
-		if err != nil || len(raw) > 16<<20 {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "upload exceeds 16 MB limit"})
+		raw, err := io.ReadAll(io.LimitReader(file, (32<<20)+1))
+		if err != nil || len(raw) > 32<<20 {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "upload exceeds 32 MB limit"})
 			return
 		}
 

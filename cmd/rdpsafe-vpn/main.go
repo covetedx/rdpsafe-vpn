@@ -33,7 +33,7 @@ func listenPort(addr string) int {
 	return p
 }
 
-var version = "1.0.0"
+var version = "1.0.1"
 
 func isUnderDir(path, parent string) bool {
 	pClean := filepath.Clean(path)
@@ -101,29 +101,65 @@ func main() {
 	}
 
 	if !isLoopbackListenAddr(*uiListen) {
-		log.Fatalf("refusing non-loopback -ui address %q (use SSH port forwarding for headless servers)", *uiListen)
+		fatalExit("refusing non-loopback -ui address %q (use SSH port forwarding for headless servers)", *uiListen)
 	}
 	if !*allowLAN {
 		if !isLoopbackListenAddr(*socksListen) {
-			log.Fatalf("refusing non-loopback -socks5 address %q without -allow-lan", *socksListen)
+			fatalExit("refusing non-loopback -socks5 address %q without -allow-lan", *socksListen)
 		}
 		if !isLoopbackListenAddr(*httpListen) {
-			log.Fatalf("refusing non-loopback -http address %q without -allow-lan", *httpListen)
+			fatalExit("refusing non-loopback -http address %q without -allow-lan", *httpListen)
 		}
 	}
+
+	explicitFlags := make(map[string]bool)
+	flag.Visit(func(f *flag.Flag) { explicitFlags[f.Name] = true })
 
 	dataDir, err := resolveDataDir(*dataDirFlag)
 	if err != nil {
-		log.Fatalf("prepare data directory: %v", err)
+		fatalExit("prepare data directory: %v", err)
+	}
+
+	socksLn, actualSocks, socksSwitched, err := listenWithFallback(*socksListen, !explicitFlags["socks5"])
+	if err != nil {
+		fatalExit("Cannot bind SOCKS5 proxy on %s (port is already in use by another app): %v", *socksListen, err)
+	}
+	httpLn, actualHTTP, httpSwitched, err := listenWithFallback(*httpListen, !explicitFlags["http"])
+	if err != nil {
+		_ = socksLn.Close()
+		fatalExit("Cannot bind HTTP proxy on %s (port is already in use by another app): %v", *httpListen, err)
+	}
+	uiLn, actualUI, uiSwitched, err := listenWithFallback(*uiListen, !explicitFlags["ui"])
+	if err != nil {
+		_ = socksLn.Close()
+		_ = httpLn.Close()
+		fatalExit("Cannot bind Web UI on %s (port is already in use by another app): %v", *uiListen, err)
+	}
+
+	var switchedNotes []string
+	if socksSwitched {
+		switchedNotes = append(switchedNotes, fmt.Sprintf("SOCKS5 %s -> %s", *socksListen, actualSocks))
+	}
+	if httpSwitched {
+		switchedNotes = append(switchedNotes, fmt.Sprintf("HTTP %s -> %s", *httpListen, actualHTTP))
+	}
+	if uiSwitched {
+		switchedNotes = append(switchedNotes, fmt.Sprintf("Web UI %s -> %s", *uiListen, actualUI))
+	}
+	portNotice := ""
+	if len(switchedNotes) > 0 {
+		portNotice = "Default port was already in use; automatically switched: " + strings.Join(switchedNotes, ", ")
+		log.Printf("warning: %s", portNotice)
 	}
 
 	sysProxy := NewSystemProxyController()
-	httpTarget := normalizeLocalTarget(*httpListen)
-	socksTarget := normalizeLocalTarget(*socksListen)
+	httpTarget := normalizeLocalTarget(actualHTTP)
+	socksTarget := normalizeLocalTarget(actualSocks)
+	sysProxy.RecoverStale(httpTarget)
 
 	dialGuard := tunnel.DialGuard{
 		BlockLoopback: *allowLAN,
-		BlockedPorts:  []int{listenPort(*uiListen), listenPort(*httpListen), listenPort(*socksListen)},
+		BlockedPorts:  []int{listenPort(actualUI), listenPort(actualHTTP), listenPort(actualSocks)},
 	}
 
 	var mgr *manager.Manager
@@ -138,12 +174,13 @@ func main() {
 		},
 	})
 	if err != nil {
-		log.Fatalf("initialize manager: %v", err)
+		_ = socksLn.Close()
+		_ = httpLn.Close()
+		_ = uiLn.Close()
+		fatalExit("initialize manager: %v", err)
 	}
-	mgr.SetListenAddrs(*socksListen, *httpListen, *uiListen)
+	mgr.SetListenAddrs(actualSocks, actualHTTP, actualUI)
 
-	explicitFlags := make(map[string]bool)
-	flag.Visit(func(f *flag.Flag) { explicitFlags[f.Name] = true })
 	if explicitFlags["bypass-lan"] {
 		_ = mgr.SetBypassLAN(*bypassLAN)
 	}
@@ -151,26 +188,8 @@ func main() {
 		_ = mgr.SetAutoFailover(*autoFailover)
 	}
 
-	socksLn, err := proxy.ServeSocks5(*socksListen, mgr.ActiveDialer)
-	if err != nil {
-		mgr.Shutdown()
-		log.Fatalf("listen SOCKS5 on %s: %v", *socksListen, err)
-	}
-	httpLn, err := proxy.ServeHTTP(*httpListen, mgr.ActiveDialer)
-	if err != nil {
-		_ = socksLn.Close()
-		mgr.Shutdown()
-		log.Fatalf("listen HTTP proxy on %s: %v", *httpListen, err)
-	}
-	uiLn, err := net.Listen("tcp", *uiListen)
-	if err != nil {
-		_ = socksLn.Close()
-		_ = httpLn.Close()
-		mgr.Shutdown()
-		log.Fatalf("listen Web UI on %s: %v", *uiListen, err)
-	}
-
-	sysProxy.RecoverStale(httpTarget)
+	proxy.ServeSocks5Listener(socksLn, mgr.ActiveDialer)
+	proxy.ServeHTTPListener(httpLn, mgr.ActiveDialer)
 
 	if strings.TrimSpace(*confFlag) != "" {
 		cfg, _, err := wgconf.ParseFile(*confFlag)
@@ -179,14 +198,14 @@ func main() {
 			_ = httpLn.Close()
 			_ = uiLn.Close()
 			mgr.Shutdown()
-			log.Fatalf("parse -conf %q: %v", *confFlag, err)
+			fatalExit("parse -conf %q: %v", *confFlag, err)
 		}
 		if err := mgr.ConnectEphemeral(filepath.Base(*confFlag), cfg); err != nil {
 			_ = socksLn.Close()
 			_ = httpLn.Close()
 			_ = uiLn.Close()
 			mgr.Shutdown()
-			log.Fatalf("connect -conf %q: %v", *confFlag, err)
+			fatalExit("connect -conf %q: %v", *confFlag, err)
 		}
 		log.Printf("connected ephemeral profile %s", filepath.Base(*confFlag))
 	} else if strings.TrimSpace(*profileFlag) != "" {
@@ -195,7 +214,7 @@ func main() {
 			_ = httpLn.Close()
 			_ = uiLn.Close()
 			mgr.Shutdown()
-			log.Fatalf("connect -profile %q: %v", *profileFlag, err)
+			fatalExit("connect -profile %q: %v", *profileFlag, err)
 		}
 		log.Printf("connected profile %s", *profileFlag)
 	}
@@ -209,6 +228,7 @@ func main() {
 	}
 
 	dash := NewDashboard(mgr, sysProxy, httpTarget, socksTarget, version)
+	dash.SetPortNotice(portNotice)
 	uiSrv := &http.Server{
 		Handler:           dash.Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
@@ -220,9 +240,9 @@ func main() {
 		}
 	}()
 
-	uiURL := dashboardBrowserURL(*uiListen)
+	uiURL := dashboardBrowserURL(actualUI)
 	log.Printf("rdpsafe-vpn %s listening | Web UI: %s | HTTP: %s | SOCKS5: %s | Data: %s",
-		version, uiURL, *httpListen, *socksListen, dataDir)
+		version, uiURL, actualHTTP, actualSocks, dataDir)
 	if !*noOpen {
 		openBrowserURL(uiURL)
 	}

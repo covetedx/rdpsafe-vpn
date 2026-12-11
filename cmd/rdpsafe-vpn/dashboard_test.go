@@ -293,3 +293,36 @@ func TestDashboardFullFlowAndNoKeyLeakAndNoXSS(t *testing.T) {
 		t.Fatalf("expected disconnect to restore system proxy")
 	}
 }
+
+func TestListenWithFallbackAndPortNotice(t *testing.T) {
+	busy, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer busy.Close()
+	busyAddr := busy.Addr().String()
+
+	if ln, _, _, err := listenWithFallback(busyAddr, false); err == nil {
+		_ = ln.Close()
+		t.Fatalf("expected strict listen on busy port %s to fail", busyAddr)
+	}
+
+	ln, actual, switched, err := listenWithFallback(busyAddr, true)
+	if err != nil {
+		t.Fatalf("expected fallback listen to succeed, got %v", err)
+	}
+	defer ln.Close()
+	if !switched || actual == busyAddr {
+		t.Fatalf("expected switched=true and new addr != %s, got actual=%s switched=%v", busyAddr, actual, switched)
+	}
+
+	d, _, _ := newTestDashboard(t)
+	d.SetPortNotice("Default port 10808 busy; switched to " + actual)
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:10810/api/status", nil)
+	req.Host = "127.0.0.1:10810"
+	d.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "port_notice") {
+		t.Fatalf("expected port_notice in /api/status, got %d %s", rec.Code, rec.Body.String())
+	}
+}

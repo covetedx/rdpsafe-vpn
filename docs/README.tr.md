@@ -41,6 +41,8 @@ Tarayıcınızda `http://127.0.0.1:10810` açılır. WireGuard `.conf` dosyanız
 - HTTP / HTTPS proxy: `127.0.0.1:10809`
 - SOCKS5 proxy: `127.0.0.1:10808`
 
+Varsayılan portlardan (`10808`/`10809`/`10810`) biri başka bir proxy aracı tarafından kullanılıyorsa RDPSafe VPN otomatik olarak bir sonraki boş porta geçer ve Web arayüzünde bunu bildirir.
+
 Windows'ta bağlantı kurulduktan sonra panel üzerinden **Windows System Proxy** anahtarını da açabilirsiniz.
 
 ### Arayüzsüz Linux Sunucu (SSH Tüneli ile)

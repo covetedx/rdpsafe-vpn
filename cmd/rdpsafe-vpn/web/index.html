@@ -146,6 +146,7 @@ textarea{min-height:110px;font-family:ui-monospace,SFMono-Regular,Consolas,monos
 .msg.show{display:block}
 .msg.err{border-color:rgba(239,68,68,.5);color:#fca5a5}
 .msg.ok{border-color:rgba(16,185,129,.5);color:#6ee7b7}
+.msg.warn{border-color:rgba(245,158,11,.5);color:#fcd34d;margin:0 0 14px}
 .foot-meta{font-size:12px;color:var(--muted);margin-top:8px}
 </style>
 </head>
@@ -155,7 +156,7 @@ textarea{min-height:110px;font-family:ui-monospace,SFMono-Regular,Consolas,monos
     <div class="brand">
       <div class="logo">RS</div>
       <div>
-        <h1>RDPSafe VPN <span id="ver" class="badge">v1.0.0</span></h1>
+        <h1>RDPSafe VPN <span id="ver" class="badge">v1.0.1</span></h1>
         <div class="sub">Zero-TUN WireGuard Proxy &middot; RDP &amp; SSH Safe</div>
       </div>
     </div>
@@ -165,6 +166,7 @@ textarea{min-height:110px;font-family:ui-monospace,SFMono-Regular,Consolas,monos
       <button id="disconnectBtn" class="btn danger sm" type="button" style="display:none">Disconnect</button>
     </div>
   </header>
+  <div id="portNotice" class="msg warn"></div>
 
   <div class="grid">
     <div class="col">
@@ -510,6 +512,7 @@ textarea{min-height:110px;font-family:ui-monospace,SFMono-Regular,Consolas,monos
       }
 
       setMsg($("tunnelErr"), s.last_error || "", s.last_error ? "err" : "");
+      setMsg($("portNotice"), s.port_notice || "", s.port_notice ? "warn" : "");
       const rk = currentState + "|" + activeProfile;
       if(rk !== lastRenderKey){
         lastRenderKey = rk;

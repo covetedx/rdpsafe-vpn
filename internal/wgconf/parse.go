@@ -21,7 +21,8 @@ const (
 	DefaultMTU       = 1380
 	DefaultKeepalive = 25
 	MaxConfBytes     = 256 * 1024
-	MaxZipEntries    = 500
+	MaxZipEntries    = 5000
+	MaxZipTotalBytes = 64 * 1024 * 1024
 )
 
 type Peer struct {
@@ -478,6 +479,7 @@ func ExtractZip(data []byte) ([]ExtractedConf, error) {
 	}
 
 	var out []ExtractedConf
+	var totalBytes int64
 	seen := make(map[string]bool)
 	for _, f := range zr.File {
 		if f.FileInfo().IsDir() || f.Mode()&os.ModeSymlink != 0 {
@@ -501,6 +503,10 @@ func ExtractZip(data []byte) ([]ExtractedConf, error) {
 		_ = rc.Close()
 		if err != nil || len(raw) > MaxConfBytes {
 			continue
+		}
+		totalBytes += int64(len(raw))
+		if totalBytes > MaxZipTotalBytes {
+			return nil, fmt.Errorf("zip extracted size exceeds %d MB limit", MaxZipTotalBytes/(1024*1024))
 		}
 		cfg, err := Parse(raw)
 		if err != nil {
